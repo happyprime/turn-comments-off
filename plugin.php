@@ -195,7 +195,8 @@ function block_comment_feeds(): void {
  * @return mixed The response, or an error for a comment request.
  */
 function block_comment_rest_requests( $response, array $handler, \WP_REST_Request $request ) {
-	if ( 1 !== preg_match( '#^/wp/v2/comments(/|$)#', $request->get_route() ) ) {
+	// WP_REST_Server matches routes without regard to case, so /wp/v2/Comments is this route too.
+	if ( 1 !== preg_match( '#^/wp/v2/comments(/|$)#i', $request->get_route() ) ) {
 		return $response;
 	}
 
