@@ -65,6 +65,10 @@ add_action( 'template_redirect', __NAMESPACE__ . '\block_comment_feeds' );
 // The REST API reads single comments without WP_Comment_Query, so block its comment requests.
 add_filter( 'rest_request_before_callbacks', __NAMESPACE__ . '\block_comment_rest_requests', 10, 3 );
 
+// Core links every post and page to its comments, whatever the post type supports.
+add_filter( 'rest_prepare_post', __NAMESPACE__ . '\remove_rest_replies_link' );
+add_filter( 'rest_prepare_page', __NAMESPACE__ . '\remove_rest_replies_link' );
+
 // Then remove comment support from everything.
 add_action( 'init', __NAMESPACE__ . '\remove_comment_support', 99 );
 add_action( 'init', __NAMESPACE__ . '\remove_trackback_support', 99 );
@@ -92,20 +96,27 @@ add_action( 'load-comment.php', __NAMESPACE__ . '\block_comments_admin_screen' )
  * Returns an empty set or count for a query that can return comments.
  *
  * A query that names only other types, such as `note` or WooCommerce's
- * `order_note`, runs as normal.
+ * `order_note`, runs as normal. A query for `all` types runs without the
+ * types in COMMENT_TYPES. A query that names no type stays empty.
  *
  * @param array<int,\WP_Comment>|int|null $comments The comments to filter.
  * @param \WP_Comment_Query               $query    The query object.
  * @return array<int,\WP_Comment>|int|null The filtered comments.
  */
 function filter_comments_pre_query( $comments, \WP_Comment_Query $query ) {
+	$named = array_merge( (array) ( $query->query_vars['type'] ?? '' ), (array) ( $query->query_vars['type__in'] ?? '' ) );
+
 	// An empty type and 'all' add no type constraint to the query.
-	$types = array_diff(
-		array_merge( (array) ( $query->query_vars['type'] ?? '' ), (array) ( $query->query_vars['type__in'] ?? '' ) ),
-		[ '', 'all' ]
-	);
+	$types = array_diff( $named, [ '', 'all' ] );
 
 	if ( [] !== $types && [] === array_intersect( $types, COMMENT_TYPES ) ) {
+		return $comments;
+	}
+
+	// This filter runs before the query builds its SQL, so the exclusion applies.
+	if ( [] === $types && in_array( 'all', $named, true ) ) {
+		$query->query_vars['type__not_in'] = array_merge( (array) ( $query->query_vars['type__not_in'] ?? '' ), COMMENT_TYPES );
+
 		return $comments;
 	}
 
@@ -184,7 +195,8 @@ function block_comment_feeds(): void {
  * @return mixed The response, or an error for a comment request.
  */
 function block_comment_rest_requests( $response, array $handler, \WP_REST_Request $request ) {
-	if ( 1 !== preg_match( '#^/wp/v2/comments(/|$)#', $request->get_route() ) ) {
+	// WP_REST_Server matches routes without regard to case, so /wp/v2/Comments is this route too.
+	if ( 1 !== preg_match( '#^/wp/v2/comments(/|$)#i', $request->get_route() ) ) {
 		return $response;
 	}
 
@@ -217,6 +229,21 @@ function block_comment_rest_requests( $response, array $handler, \WP_REST_Reques
 		__( 'Comments are turned off on this site.', 'turn-comments-off' ),
 		array( 'status' => 404 )
 	);
+}
+
+/**
+ * Removes the link to a post's comments from its REST response.
+ *
+ * A request with `_embed` follows the link. Without this, `_embedded.replies`
+ * holds the error from block_comment_rest_requests() and not a list.
+ *
+ * @param \WP_REST_Response $response The response for a post or page.
+ * @return \WP_REST_Response The response without a `replies` link.
+ */
+function remove_rest_replies_link( \WP_REST_Response $response ): \WP_REST_Response {
+	$response->remove_link( 'replies' );
+
+	return $response;
 }
 
 /**
