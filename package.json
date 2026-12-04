@@ -48,5 +48,25 @@
     "env:destroy": "wp-env destroy",
     "env:cli": "wp-env run cli",
     "env:logs": "wp-env logs"
+  },
+  "overrides": {
+    "@php-wasm/node": {
+      "ws": "^8.23.1"
+    },
+    "@php-wasm/xdebug-bridge": {
+      "ws": "^8.23.1"
+    },
+    "@wp-playground/storage": {
+      "isomorphic-git": "^1.45.1"
+    },
+    "express": {
+      "qs": "^6.17.1"
+    },
+    "body-parser": {
+      "qs": "^6.17.1"
+    },
+    "@wordpress/env": {
+      "rimraf": "^6.1.4"
+    }
   }
 }
