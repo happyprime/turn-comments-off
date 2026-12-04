@@ -65,6 +65,10 @@ add_action( 'template_redirect', __NAMESPACE__ . '\block_comment_feeds' );
 // The REST API reads single comments without WP_Comment_Query, so block its comment requests.
 add_filter( 'rest_request_before_callbacks', __NAMESPACE__ . '\block_comment_rest_requests', 10, 3 );
 
+// Core links every post and page to its comments, whatever the post type supports.
+add_filter( 'rest_prepare_post', __NAMESPACE__ . '\remove_rest_replies_link' );
+add_filter( 'rest_prepare_page', __NAMESPACE__ . '\remove_rest_replies_link' );
+
 // Then remove comment support from everything.
 add_action( 'init', __NAMESPACE__ . '\remove_comment_support', 99 );
 add_action( 'init', __NAMESPACE__ . '\remove_trackback_support', 99 );
@@ -217,6 +221,21 @@ function block_comment_rest_requests( $response, array $handler, \WP_REST_Reques
 		__( 'Comments are turned off on this site.', 'turn-comments-off' ),
 		array( 'status' => 404 )
 	);
+}
+
+/**
+ * Removes the link to a post's comments from its REST response.
+ *
+ * A request with `_embed` follows the link. Without this, `_embedded.replies`
+ * holds the error from block_comment_rest_requests() and not a list.
+ *
+ * @param \WP_REST_Response $response The response for a post or page.
+ * @return \WP_REST_Response The response without a `replies` link.
+ */
+function remove_rest_replies_link( \WP_REST_Response $response ): \WP_REST_Response {
+	$response->remove_link( 'replies' );
+
+	return $response;
 }
 
 /**
