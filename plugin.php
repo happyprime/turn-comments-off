@@ -96,20 +96,27 @@ add_action( 'load-comment.php', __NAMESPACE__ . '\block_comments_admin_screen' )
  * Returns an empty set or count for a query that can return comments.
  *
  * A query that names only other types, such as `note` or WooCommerce's
- * `order_note`, runs as normal.
+ * `order_note`, runs as normal. A query for `all` types runs without the
+ * types in COMMENT_TYPES. A query that names no type stays empty.
  *
  * @param array<int,\WP_Comment>|int|null $comments The comments to filter.
  * @param \WP_Comment_Query               $query    The query object.
  * @return array<int,\WP_Comment>|int|null The filtered comments.
  */
 function filter_comments_pre_query( $comments, \WP_Comment_Query $query ) {
+	$named = array_merge( (array) ( $query->query_vars['type'] ?? '' ), (array) ( $query->query_vars['type__in'] ?? '' ) );
+
 	// An empty type and 'all' add no type constraint to the query.
-	$types = array_diff(
-		array_merge( (array) ( $query->query_vars['type'] ?? '' ), (array) ( $query->query_vars['type__in'] ?? '' ) ),
-		[ '', 'all' ]
-	);
+	$types = array_diff( $named, [ '', 'all' ] );
 
 	if ( [] !== $types && [] === array_intersect( $types, COMMENT_TYPES ) ) {
+		return $comments;
+	}
+
+	// This filter runs before the query builds its SQL, so the exclusion applies.
+	if ( [] === $types && in_array( 'all', $named, true ) ) {
+		$query->query_vars['type__not_in'] = array_merge( (array) ( $query->query_vars['type__not_in'] ?? '' ), COMMENT_TYPES );
+
 		return $comments;
 	}
 
