@@ -32,7 +32,7 @@ composer install
 npm run env:start
 ```
 
-The site runs at http://localhost:8990 (`admin` / `password`) on WordPress 7.1 with Twenty Twenty-Five and pretty permalinks. `env:start` runs `.dev/seed.php`, which adds:
+The site runs at http://localhost:8990 (`admin` / `password`) on WordPress 7.2 with Twenty Twenty-Five and pretty permalinks. `env:start` runs `.dev/seed.php`, which adds:
 
 * A post with approved, pending, and spam comments.
 * A post and a "Latest comments" page built from core comment blocks.
